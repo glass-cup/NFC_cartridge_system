@@ -9,8 +9,8 @@ mkdir -p "$HOME/.local/bin"
 cp "$SCRIPT_DIR/nfc-cartridge-daemon" "$HOME/.local/bin/nfc-cartridge-daemon"
 chmod +x "$HOME/.local/bin/nfc-cartridge-daemon"
 
-echo "Installing Python dependency (evdev)..."
-pip3 install evdev 2>/dev/null || sudo pip3 install evdev 2>/dev/null || echo "  WARNING: could not install evdev — install it manually with: pip install evdev"
+echo "Installing Python dependency (pyserial)..."
+pip3 install --user pyserial 2>/dev/null || pip3 install pyserial 2>/dev/null || echo "  WARNING: could not install pyserial — install it manually with: pip install pyserial"
 
 echo "Installing systemd user service..."
 mkdir -p "$HOME/.config/systemd/user"

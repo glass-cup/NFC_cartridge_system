@@ -1,15 +1,19 @@
 #include <SPI.h>
 #include <Adafruit_PN532.h>
-#include <HID-Project.h>
+#include <avr/sleep.h>
+#include <avr/power.h>
 
 #define PN532_SS 9
 #define BUTTON 2
 #define LED 10
 #define NFC_TIMEOUT_MS 500
+#define HANDSHAKE_PASSCODE "cartridge"
+#define HANDSHAKE_REPLY "yes"
 
 Adafruit_PN532 nfc(PN532_SS);
 
 String currentCommand = "";
+String serialBuffer = "";
 
 void blink(int repeat) {
   for (int i = 0; i < repeat; i++) {
@@ -17,13 +21,6 @@ void blink(int repeat) {
     delay(120);
     analogWrite(LED, 0);
     delay(120);
-  }
-}
-
-void slowPrint(const char *str, unsigned long delayMs) {
-  while (*str) {
-    BootKeyboard.write(*str++);
-    delay(delayMs);
   }
 }
 
@@ -79,26 +76,68 @@ bool readTag(String &outText) {
   return true;
 }
 
+void handleSerial() {
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c == '\n' || c == '\r') {
+      if (serialBuffer.length() > 0) {
+        serialBuffer.trim();
+        if (serialBuffer == HANDSHAKE_PASSCODE) {
+          Serial.println(HANDSHAKE_REPLY);
+        }
+        serialBuffer = "";
+      }
+    } else if (serialBuffer.length() < 64) {
+      serialBuffer += c;
+    } else {
+      // Avoid unbounded growth on unexpected input.
+      serialBuffer = "";
+    }
+  }
+}
+
+void enterIdleSleep() {
+  // SLEEP_MODE_IDLE halts the CPU but keeps timers/USB active, so the
+  // serial connection to the host stays alive. The CPU wakes on the next
+  // interrupt (e.g. timer0/millis tick or USB activity) then we re-check.
+  set_sleep_mode(SLEEP_MODE_IDLE);
+  sleep_enable();
+  sleep_cpu();
+  sleep_disable();
+}
+
 void setup() {
   pinMode(BUTTON, INPUT_PULLUP);
   pinMode(LED, OUTPUT);
 
-  BootKeyboard.begin();
+  // Reduce unnecessary power/heat: disable ADC (not used).
+  ADCSRA &= ~(1 << ADEN);
+  power_adc_disable();
+
+  Serial.begin(115200);
   delay(2000);
 
   blink(3);
+  analogWrite(LED, 0);
 
   nfc.begin();
 
   if (!nfc.getFirmwareVersion()) {
-    while (1)
-      ;
+    while (1) {
+      // Halt instead of busy-spinning if the NFC module is missing.
+      // Still respond to handshake so the daemon can detect us.
+      handleSerial();
+      enterIdleSleep();
+    }
   }
 
   nfc.SAMConfig();
 }
 
 void loop() {
+  // Respond to PC handshake requests ("cartridge" -> "yes").
+  handleSerial();
+
   if (digitalRead(BUTTON) == LOW) {
 
     String payload;
@@ -109,21 +148,20 @@ void loop() {
 
     if (currentCommand.length() > 0) {
       blink(2);
-      BootKeyboard.press(KEY_LEFT_GUI);
-      BootKeyboard.press(KEY_LEFT_SHIFT);
-      BootKeyboard.press('D');
-      delay(100);
+      Serial.println(currentCommand);
+    } else {
+      blink(1);
+    }
 
-      BootKeyboard.releaseAll();
-
-      delay(300);
-
-      slowPrint(currentCommand.c_str(), 35);
-      delay(50);
-      BootKeyboard.write(KEY_RETURN);
-    } else blink(1);
-
-    while (digitalRead(BUTTON) == LOW)
+    while (digitalRead(BUTTON) == LOW) {
+      handleSerial();
       delay(20);
+    }
+
+    // Simple debounce after release.
+    delay(50);
+  } else {
+    // Low-activity mode: park the CPU between checks.
+    enterIdleSleep();
   }
 }
