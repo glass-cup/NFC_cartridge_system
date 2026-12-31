@@ -1,8 +1,7 @@
 # NFC_cartridge_system
 An NFC-based cartridge system for physically storing commands, for example to launch games.
 
-![Uploading IMG_20260719_194405.jpg…]()
-
+![Uploading IMG_20260719_194405.png…]()
 
 # THE CODE FOUND IN THIS REPOSITORY WAS FABRICATED BY AI
 Just a warning, I take no credit in the making of the code you can download from here. I personally can't code as well as I'd need to make projects like these, but I try to use such projects as a way to learn how to code myself. I used 2 free LLMs to write the scripts for this project. If you feel like you can write better code for this, feel free to contact me in any way. I will gladly add it to this repo and give you full credit, because despite the fact that I use AI, I still think that human made anything is better by a long shot. 
